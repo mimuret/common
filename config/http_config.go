@@ -1226,6 +1226,32 @@ type TLSConfig struct {
 	MinVersion TLSVersion `yaml:"min_version,omitempty" json:"min_version,omitempty"`
 	// Maximum TLS version.
 	MaxVersion TLSVersion `yaml:"max_version,omitempty" json:"max_version,omitempty"`
+	// List of cipher suites to use for the TLS connection.
+	CipherSuites []Cipher `yaml:"cipher_suites,omitempty" json:"cipher_suites,omitempty"`
+}
+
+type Cipher uint16
+
+func (c *Cipher) UnmarshalYAML(unmarshal func(interface{}) error) error {
+	var s string
+	err := unmarshal(&s)
+	if err != nil {
+		return err
+	}
+	for _, cs := range tls.CipherSuites() {
+		if cs.Name == s {
+			*c = (Cipher)(cs.ID)
+			return nil
+		}
+	}
+	// for monitoring purposes, we also support the insecure cipher suites that are not included in tls.CipherSuites() by default.
+	for _, cs := range tls.InsecureCipherSuites() {
+		if cs.Name == s {
+			*c = (Cipher)(cs.ID)
+			return nil
+		}
+	}
+	return errors.New("unknown cipher: " + s)
 }
 
 // SetDirectory joins any relative file paths with dir.
